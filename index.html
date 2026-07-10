@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vinci Play - 3D Visual Sliding Puzzle</title>
+    <style>
+        :root {
+            --primary: #ec4899;
+            --secondary: #8b5cf6;
+            --bg-dark: #0f0c1b;
+            --board-size: 420px;
+            /* Direct link configuration for the Google Drive image asset */
+            --puzzle-image: url('https://lh3.googleusercontent.com/d/1jWN1Xzkj8qJRAY_DUFAwbAjgfFuQPjKz');
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #241442 0%, var(--bg-dark) 100%);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            margin: 10px 0;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            background: linear-gradient(45deg, #ff007f, #7928ca, #00f0ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(139, 92, 246, 0.4);
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        select, button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: 2px solid var(--secondary);
+            border-radius: 8px;
+            background: rgba(15, 12, 27, 0.7);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+        }
+
+        select:hover, button:hover {
+            background: var(--secondary);
+            box-shadow: 0 0 15px var(--secondary);
+            transform: translateY(-2px);
+        }
+
+        .stats {
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            display: flex;
+            gap: 40px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        /* Puzzle Container styling with a sleek 3D perspective shadow */
+        .game-container {
+            position: relative;
+            width: var(--board-size);
+            height: var(--board-size);
+            background: rgba(255, 255, 255, 0.03);
+            border: 4px solid rgba(236, 72, 153, 0.5);
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8),
+                        0 0 30px rgba(236, 72, 153, 0.2);
+            padding: 6px;
+            box-sizing: border-box;
+        }
+
+        #puzzle-board {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            gap: 3px; /* Distinct grid gaps to identify individual pieces easily */
+            position: relative;
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        .tile {
+            position: relative;
+            background-image: var(--puzzle-image);
+            background-size: var(--board-size) var(--board-size);
+            border-radius: 4px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s ease;
+            /* Thin outer glow border to help differentiate piece patterns */
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 
+                        inset 0 0 8px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Hover highlights the puzzle piece interactively */
+        .tile:not(.empty):hover {
+            box-shadow: inset 0 0 0 2px var(--primary), 0 0 10px rgba(236, 72, 153, 0.5);
+        }
+
+        .tile.empty {
+            background: transparent !important;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        /* Win Modal Overlay */
+        .win-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 12, 27, 0.95);
+            z-index: 10;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .win-message {
+            text-align: center;
+            animation: neonGlow 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes neonGlow {
+            from { text-shadow: 0 0 10px #fff, 0 0 20px var(--primary), 0 0 30px var(--secondary); }
+            to { text-shadow: 0 0 20px #fff, 0 0 30px #ff007f, 0 0 40px var(--primary); }
+        }
+
+        /* Target Preview Box */
+        .preview-box {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .preview-img {
+            width: 120px;
+            height: 120px;
+            border: 2px solid var(--secondary);
+            border-radius: 8px;
+            object-fit: cover;
+            margin-top: 5px;
+            opacity: 0.85;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Vinci Play Matcher</h1>
+
+    <div class="controls">
+        <select id="difficulty">
+            <option value="3">Easy (3x3)</option>
+            <option value="4">Medium (4x4)</option>
+            <option value="5">Hard (5x5)</option>
+        </select>
+        <button id="restart-btn">Shuffle Game</button>
+    </div>
+
+    <div class="stats">
+        <div>Moves: <span id="move-count">0</span></div>
+    </div>
+
+    <div class="game-container">
+        <div id="puzzle-board"></div>
+    </div>
+
+    <div class="preview-box">
+        <div>Target Image:</div>
+        <img class="preview-img" src="https://lh3.googleusercontent.com/d/1jWN1Xzkj8qJRAY_DUFAwbAjgfFuQPjKz" alt="Vinci Play Target">
+    </div>
+
+    <div class="win-overlay" id="win-overlay">
+        <div class="win-message">
+            <h2 style="font-size: 3rem; margin: 0; color: #fff;">PERFECT MATCH!</h2>
+            <p style="font-size: 1.5rem; color: #ff007f;">You completed the image perfectly!</p>
+            <button onclick="closeWinModal()" style="margin-top: 20px;">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById('puzzle-board');
+        const difficultySelect = document.getElementById('difficulty');
+        const restartBtn = document.getElementById('restart-btn');
+        const moveCountDisplay = document.getElementById('move-count');
+        const winOverlay = document.getElementById('win-overlay');
+
+        let size = 3; 
+        let tiles = [];
+        let moves = 0;
+
+        // Initialize Game Canvas
+        function initGame() {
+            size = parseInt(difficultySelect.value);
+            moves = 0;
+            moveCountDisplay.textContent = moves;
+            winOverlay.style.display = 'none';
+            
+            board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            board.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+            
+            createTiles();
+            shuffleTiles();
+            renderBoard();
+        }
+
+        // Generate orderly tile pieces mapping background slices
+        function createTiles() {
+            tiles = [];
+            let count = 1;
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (r === size - 1 && c === size - 1) {
+                        // The bottom-right slot is designated as the empty window tracking piece
+                        tiles.push({ id: 0, currentR: r, currentC: c, correctR: r, correctC: c, isEmpty: true });
+                    } else {
+                        tiles.push({
+                            id: count,
+                            currentR: r,
+                            currentC: c,
+                            correctR: r,
+                            correctC: c,
+                            isEmpty: false
+                        });
+                        count++;
+                    }
+                }
+            }
+        }
+
+        // Shuffle by making actual valid neighbor moves to ensure absolute solvability
+        function shuffleTiles() {
+            let emptyTile = tiles.find(t => t.isEmpty);
+            const shuffleMoves = size * size * 40; 
+
+            for (let i = 0; i < shuffleMoves; i++) {
+                const neighbors = [];
+                tiles.forEach(tile => {
+                    const rowDiff = Math.abs(tile.currentR - emptyTile.currentR);
+                    const colDiff = Math.abs(tile.currentC - emptyTile.currentC);
+                    if ((rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1)) {
+                        neighbors.push(tile);
+                    }
+                });
+
+                const randomNeighbor = neighbors[Math.floor(Math.random() * neighbors.length)];
+                
+                const tempR = emptyTile.currentR;
+                const tempC = emptyTile.currentC;
+                
+                emptyTile.currentR = randomNeighbor.currentR;
+                emptyTile.currentC = randomNeighbor.currentC;
+                
+                randomNeighbor.currentR = tempR;
+                randomNeighbor.currentC = tempC;
+            }
+        }
+
+        // Render dynamic image slices accurately
+        function renderBoard() {
+            board.innerHTML = '';
+            
+            // Sort to make sure items get added in row-by-row layout order
+            tiles.sort((a, b) => (a.currentR * size + a.currentC) - (b.currentR * size + b.currentC));
+
+            tiles.forEach(tile => {
+                const tileDiv = document.createElement('div');
+                tileDiv.classList.add('tile');
+                
+                if (tile.isEmpty) {
+                    tileDiv.classList.add('empty');
+                } else {
+                    // Precise mathematical percentage alignment to map segments cleanly
+                    // Without needing separate file cuts
+                    const bgPosX = (tile.correctC / (size - 1)) * 100;
+                    const bgPosY = (tile.correctR / (size - 1)) * 100;
+                    tileDiv.style.backgroundPosition = `${bgPosX}% ${bgPosY}%`;
+                    
+                    tileDiv.addEventListener('click', () => handleTileClick(tile));
+                }
+                board.appendChild(tileDiv);
+            });
+        }
+
+        // Handle slide validation checks
+        function handleTileClick(clickedTile) {
+            const emptyTile = tiles.find(t => t.isEmpty);
+            const rowDiff = Math.abs(clickedTile.currentR - emptyTile.currentR);
+            const colDiff = Math.abs(clickedTile.currentC - emptyTile.currentC);
+
+            if ((rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1)) {
+                const tempR = clickedTile.currentR;
+                const tempC = clickedTile.currentC;
+
+                clickedTile.currentR = emptyTile.currentR;
+                clickedTile.currentC = emptyTile.currentC;
+
+                emptyTile.currentR = tempR;
+                emptyTile.currentC = tempC;
+
+                moves++;
+                moveCountDisplay.textContent = moves;
+
+                renderBoard();
+                checkWinCondition();
+            }
+        }
+
+        // Match algorithm matrix validation
+        function checkWinCondition() {
+            const isWin = tiles.every(tile => tile.currentR === tile.correctR && tile.currentC === tile.correctC);
+            if (isWin) {
+                setTimeout(() => {
+                    winOverlay.style.display = 'flex';
+                }, 250);
+            }
+        }
+
+        function closeWinModal() {
+            initGame();
+        }
+
+        difficultySelect.addEventListener('change', initGame);
+        restartBtn.addEventListener('click', initGame);
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
